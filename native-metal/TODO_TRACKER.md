@@ -280,3 +280,15 @@
 - [ ] **PERF-12（残留池裁剪与 Phase 6 长稳验收）**
   - 进度状态：进行中（R2–R11 已落地进程内存压力裁剪、WS IOSurface LRU 调优与 3.39 GiB 内桌面稳态，见 [../reports/TestTodo.md](../reports/TestTodo.md) §2）
   - 内容：完善残留瞬态/Staging 池裁剪，并在 `sheng` 上完成 Phase 6 长稳验收（空闲 10 min `wired ≤ +128 MiB`、100 次应用开关 `≤ +256 MiB`、2 小时混压、100 次 GPU reset 注入恢复、休眠/唤醒、WebGL/WebGPU 与 H.264/HEVC/P010 视频播放）。
+
+### 2026-12-27 显示取消返回、UBWC 伴生态、DP 停管与 PM 待机锁序 PR
+
+- 进度状态：待合并（5 个代码 PR 均已通过主机单测与本地 CI，且 GitHub `MERGEABLE`）
+- 验证结果：构建：通过（目标架构语法/内核编译检查）；单测：通过（ASan/UBSan + `-Werror` 与 WSL Docker CI）；实机：各 PR 分支单独 `未验证`
+- 适用基线：
+  - `UniXNU/Adreno740`（`851872521eaa6851c70b3e9a6141aafb4b5a48df`）：[UniXNU/Adreno740#48](https://github.com/UniXNU/Adreno740/pull/48)（`55418320d1a8`）取代 `#46`，补齐显示取消 `kIOReturnAborted`（`params_flags` bit 9 = `512`）、退休重试共享等待预算、空闲返回死抢占恢复、头声明弱符号清理与 `UBWP`/`UBWR`/`UBWI`/`UBWQ`（bit 12 = `4096`）。
+  - `UniXNU/NativeMetal`（`100be55dc19f8387753a0dee00e3eee9fc9fedf5`）：[UniXNU/NativeMetal#140](https://github.com/UniXNU/NativeMetal/pull/140)（`f1194d17ed9a`）在 `#137` 之上保留 `NM_V2_ERR_NO_RESOURCES = -11`，新增 `NM_V2_ERR_DISPLAY_CANCELLED = -12`（不触发池回收/epoch 递增/隔离），以及伴生对象代数校验、待提交根跟踪与子视图边界校验。
+  - `UniXNU/GopFramebuffer`（`94af491449d34c9bfea33aedc6fbd6008250aa8c`）：[UniXNU/GopFramebuffer#32](https://github.com/UniXNU/GopFramebuffer/pull/32)（`0e2a917ec06d`）统一 PM 待机锁序 `workLoopGate -> gStandbyNotifyLock -> gBlankIntentLock -> lifecycleLock`，将阻塞式唤醒收敛至锁外，增加确认锁存挂起/重基准、原始 VBlank 退出排空与 GOP 拷贝保护（不含 `#21` 门控守卫符号）。
+  - `UniXNU/UniXNU-sheng`（`82b9ecf61bb4509fd69581cc8e160cc4a2e81272`）：[UniXNU/UniXNU-sheng#335](https://github.com/UniXNU/UniXNU-sheng/pull/335)（`6469534b5895`）补齐单层 DP 二段式 `CTL_1` 停管与失败槽位保活、热插拔代数令牌、引用计数 IFPC OOB（含活体 GX 检查与晚到 ACK 回收）及单层 UBWC 伴生态登记表；[UniXNU/UniXNU-sheng#336](https://github.com/UniXNU/UniXNU-sheng/pull/336)（`a3995b3342c2`）补齐 64 位打包睡眠/开盖代数 CAS、背光唤醒定时器串行化与 600 ms 盲退、以及可中断面板上下电（`SHENG_PANEL_ERR_ABORTED = -1000`）。
+- 已知边界：`NativeMetal` `100be55` 上既有的 2 个 ObjC 用例失败（`test_library_specialized_function_cache` 与 `test_bc1_to_bc7_textures_uploads_and_blits`）未在本批改动中触及；各代码 PR 合并后需回填完整合并提交 SHA。
+- 下一步：等待远端检查绿灯后按依赖顺序合并，同步 `UniXNU` 子模块指针、`UniXNU-sheng` `configs/companion-pins.toml` 并发布新版 Tag/Release。
