@@ -280,3 +280,16 @@
 - [ ] **PERF-12（残留池裁剪与 Phase 6 长稳验收）**
   - 进度状态：进行中（R2–R11 已落地进程内存压力裁剪、WS IOSurface LRU 调优与 3.39 GiB 内桌面稳态，见 [../reports/TestTodo.md](../reports/TestTodo.md) §2）
   - 内容：完善残留瞬态/Staging 池裁剪，并在 `sheng` 上完成 Phase 6 长稳验收（空闲 10 min `wired ≤ +128 MiB`、100 次应用开关 `≤ +256 MiB`、2 小时混压、100 次 GPU reset 注入恢复、休眠/唤醒、WebGL/WebGPU 与 H.264/HEVC/P010 视频播放）。
+
+### 2026-12-27 显示取消返回、UBWC 伴生态、DP 停管与 PM 待机锁序 PR
+
+- 进度状态：已合并（5 个代码 PR 与 `UniXNU` 子模块同步 PR 均已合入各自 `main`）
+- 验证结果：构建：通过（目标架构语法/内核编译检查）；单测：通过（ASan/UBSan + `-Werror`、GitHub Checks 与 WSL Docker CI）；实机：各 PR 分支单独 `未验证`
+- 合并提交与适用基线：
+  - `UniXNU/Adreno740`：[UniXNU/Adreno740#48](https://github.com/UniXNU/Adreno740/pull/48)（合并 SHA `9bf9160945029173f2c64a688f8caed8d74927c5`，取代 `#46`），补齐显示取消 `kIOReturnAborted`（`params_flags` bit 9 = `512`）、退休重试共享等待预算、空闲返回死抢占恢复、头声明弱符号清理与 `UBWP`/`UBWR`/`UBWI`/`UBWQ`（bit 12 = `4096`）。
+  - `UniXNU/NativeMetal`：[UniXNU/NativeMetal#140](https://github.com/UniXNU/NativeMetal/pull/140)（合并 SHA `6e484f522ef620d1fa93a58a32f3f27ea054b43e`），在 `#137` 之上保留 `NM_V2_ERR_NO_RESOURCES = -11`，新增 `NM_V2_ERR_DISPLAY_CANCELLED = -12`（不触发池回收/epoch 递增/隔离），以及伴生对象代数校验、待提交根跟踪与子视图边界校验。
+  - `UniXNU/GopFramebuffer`：[UniXNU/GopFramebuffer#32](https://github.com/UniXNU/GopFramebuffer/pull/32)（合并 SHA `526b52c107b3ed530683c0ae14dde0e400f4d24b`），统一 PM 待机锁序 `workLoopGate -> gStandbyNotifyLock -> gBlankIntentLock -> lifecycleLock`，将阻塞式唤醒收敛至锁外，增加确认锁存挂起/重基准、原始 VBlank 退出排空与 GOP 拷贝保护（不含 `#21` 门控守卫符号）。
+  - `UniXNU/UniXNU`：[UniXNU/UniXNU#457](https://github.com/UniXNU/UniXNU/pull/457)（合并 SHA `e839161d2405ef2fcb4bea26ba72e6203aabc1bf`），同步上述三仓子模块指针。
+  - `UniXNU/UniXNU-sheng`：[UniXNU/UniXNU-sheng#335](https://github.com/UniXNU/UniXNU-sheng/pull/335)（合并 SHA `04345d718d6b9607e90074b23a3c30df30043d96`），补齐单层 DP 二段式 `CTL_1` 停管与失败槽位保活、热插拔代数令牌、引用计数 IFPC OOB（含活体 GX 检查与晚到 ACK 回收）及单层 UBWC 伴生态登记表；[UniXNU/UniXNU-sheng#336](https://github.com/UniXNU/UniXNU-sheng/pull/336)（合并 SHA `db0f873b6d90547d625a09c9f395d4856f3ac8b1`），补齐 64 位打包睡眠/开盖代数 CAS、背光唤醒定时器串行化与 600 ms 盲退、以及可中断面板上下电（`SHENG_PANEL_ERR_ABORTED = -1000`）。
+- 已知边界：`NativeMetal` `100be55` 上既有的 2 个 ObjC 用例失败（`test_library_specialized_function_cache` 与 `test_bc1_to_bc7_textures_uploads_and_blits`）未在本批改动中触及。
+- 下一步：在 `UniXNU-sheng` 更新 `configs/companion-pins.toml` 并发布 `v1.0.1` Tag/Release，随后在实机回归。
